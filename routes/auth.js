@@ -7,23 +7,36 @@ const router = express.Router();
 // Register user
 router.post('/register', async (req, res) => {
   try {
-    const { username, email, password } = req.body;
+    console.log('Registration request body:', req.body); // Debug line
 
-    // Check if user exists
-    const existingUser = await User.findOne({
-      $or: [{ email }, { username }]
-    });
+    const { name, email, password, username } = req.body;
 
-    if (existingUser) {
+    // Use name if provided, otherwise use username (for compatibility)
+    const userName = name || username;
+
+    if (!userName || !email || !password) {
       return res.status(400).json({
-        message: 'User already exists with this email or username'
+        message: 'All fields are required',
+        missing: {
+          name: !userName,
+          email: !email,
+          password: !password
+        }
       });
     }
 
-    // Create user
+    // Check if user exists by email only
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({
+        message: 'User already exists with this email'
+      });
+    }
+
+    // Create user - USE 'name' FIELD AS REQUIRED BY YOUR MODEL
     const user = new User({
-      username,
-      email,
+      name: userName,    // This matches your User model
+      email: email.toLowerCase().trim(),
       password
     });
 
@@ -41,13 +54,26 @@ router.post('/register', async (req, res) => {
       token,
       user: {
         id: user._id,
-        username: user.username,
+        name: user.name,      // Return name instead of username
         email: user.email,
         balance: user.balance
       }
     });
   } catch (error) {
-    console.error('Register error:', error);
+    console.error('Register error details:', error);
+    
+    // Better error handling
+    if (error.name === 'ValidationError') {
+      const errors = Object.values(error.errors).map(err => ({
+        field: err.path,
+        message: err.message
+      }));
+      return res.status(400).json({ 
+        message: 'Validation failed', 
+        errors 
+      });
+    }
+    
     res.status(500).json({
       message: 'Error registering user',
       error: error.message
@@ -88,7 +114,7 @@ router.post('/login', async (req, res) => {
       token,
       user: {
         id: user._id,
-        username: user.username,
+        name: user.name,      // Return name instead of username
         email: user.email,
         balance: user.balance
       }
@@ -108,7 +134,7 @@ router.get('/me', auth, async (req, res) => {
     res.json({
       user: {
         id: req.user._id,
-        username: req.user.username,
+        name: req.user.name,      // Return name instead of username
         email: req.user.email,
         balance: req.user.balance
       }

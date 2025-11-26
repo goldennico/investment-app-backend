@@ -22,7 +22,14 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
+app.get('/', (req, res) => {
+  res.json({ 
+    message: 'Investment App Backend is running!',
+    version: '2.0',
+    status: 'OK',
+    features: ['Real-time stocks', 'Socket.io', 'M-Pesa integration']
+  });
+});
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/investment-app', {
   useNewUrlParser: true,
   useUnifiedTopology: true,
